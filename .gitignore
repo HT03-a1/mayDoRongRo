@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+server/node_modules/
+
+# Runtime data
+server/data/
+
+# Env/config secrets
+.env
+*.env
+server/.env
+server/config.env
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-error.log
+
+# OS/editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Builds/outputs
+build/
+dist/
+.cache/

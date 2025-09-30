@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giám sát dòng rò</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    :root { --main:#6c7ae0; --main-dark:#5a68c7; --main-light:#e3e9f7; --accent:#fbc02d; --success:#43a047; --danger:#e57373; --info:#4fc3f7; --radius:1.5rem; --shadow:0 4px 24px #0001; --font:'Inter', Arial, sans-serif; }
+    html, body { font-family: var(--font); background: #f4f6fa; }
+    .sidebar { min-height:100vh; background: var(--sidebar-bg, linear-gradient(135deg,#5a68c7 0%,#6c7ae0 100%)); color:#fff; width:240px; position:fixed; top:0; left:0; z-index:1000; border-top-right-radius:2.5rem; border-bottom-right-radius:2.5rem; box-shadow:0 8px 32px #0002; transition: box-shadow .2s, background .3s; display:flex; flex-direction:column; }
+    .sidebar .nav-link { color:#fff; font-size:1.15rem; border-radius:1.2rem; margin-bottom:8px; transition: background .2s, transform .2s, color .2s; display:flex; align-items:center; gap:12px; font-weight:600; padding:12px 18px; }
+    .sidebar .nav-link.active, .sidebar .nav-link:hover { background:#fff; color:#1976ff; transform: translateX(6px) scale(1.06); box-shadow:0 4px 16px #1976ff22; }
+    .sidebar .nav-link svg { width:24px; height:24px; filter: drop-shadow(0 2px 8px #1976ff33); }
+    .sidebar .logo-box { background:#fff; border-radius:2rem; box-shadow:0 4px 24px #1976ff22; padding:20px; display:flex; align-items:center; justify-content:center; min-width:120px; min-height:90px; margin-bottom:24px; border:2.5px solid #1976ff33; }
+    .main-content { margin-left:220px; padding:32px 24px 24px 32px; min-height:100vh; background:#f4f6fa; }
+    .header-bar { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 32px 16px 32px; margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; }
+    .device-info-card { margin-bottom:28px; border-radius:var(--radius); box-shadow:var(--shadow); border:none; background:#fff; }
+    .chart-box, .map-box, .info-box { background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:24px 20px 20px 20px; margin-bottom:28px; }
+    .map-box { height:400px; }
+    #map { height:320px; width:100%; border-radius:1rem; box-shadow:0 2px 8px #0001; }
+    .info-card { transition: transform .2s, box-shadow .2s; border-radius:1.5rem; background: linear-gradient(135deg,#f8fafc 60%,#e3e9f7 100%); box-shadow:0 2px 8px #0001; border:none; }
+    .progress { height:12px; border-radius:8px; background:#e0e0e0; overflow:hidden; }
+    .progress-bar { background: linear-gradient(90deg,#43e97b 0%,#38f9d7 100%); animation: pinmove 2s infinite alternate; }
+    @keyframes pinmove { 0%{filter:brightness(1)} 100%{filter:brightness(1.2)} }
+    .sidebar-color-picker { display:flex; align-items:center; justify-content:center; gap:.5rem; margin-top:auto; margin-bottom:22px; height:56px; min-height:56px; }
+    .sidebar-color-picker .palette-btn { width:44px; height:44px; border-radius:50%; background:#fff; box-shadow:0 2px 12px #1976ff33, 0 1.5px 6px #0001; display:flex; align-items:center; justify-content:center; cursor:pointer; border:2.5px solid #e3e9f7; position:relative; z-index:2; }
+    .sidebar-color-picker input[type="color"] { position:absolute; left:0; top:0; width:44px; height:44px; opacity:0; cursor:pointer; border-radius:50%; z-index:3; }
+    
+    /* Loading States */
+    .loading-skeleton { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: loading 1.5s infinite; }
+    @keyframes loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    
+    .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+    .loading-spinner { width: 50px; height: 50px; border: 4px solid #f3f3f3; border-top: 4px solid #007bff; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    
+    .fade-in { animation: none; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    /* Tắt transitions để tránh nháy màn hình */
+    #currentLeakage, #currentLeakageTime, #currentTemp, #currentHumidity, #lastCheck {
+      transition: none;
+    }
+  </style>
+  <script>
+    function getQueryParam(name){ const url = new URL(window.location.href); return url.searchParams.get(name); }
+    const deviceMeta = {
+      1: { code: 'DV001', serial: 'LR-7K9M-2X4P-8Q1R', last: '2 phút trước' },
+      2: { code: 'DV002', serial: 'LR-3B7N-9Y2Q-5W8T', last: '5 phút trước' },
+      3: { code: 'DV003', serial: 'LR-6F4H-1Z9C-3V7X', last: '10 phút trước' },
+      4: { code: 'DV004', serial: 'LR-8D2J-4A6L-9S5M', last: '1 phút trước' }
+    };
+  </script>
+</head>
+<body>
+
+  <div class="sidebar d-flex flex-column p-3">
+    <div class="logo-box">
+      <img src="logo/logo.svg" alt="Logo" style="max-width:90%;max-height:90px;object-fit:contain;display:block;border-radius:18px;" />
+    </div>
+    <div class="px-3">
+      <a href="index.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+        Dashboard
+      </a>
+      <a href="devices.html" class="nav-link active">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg>
+        Thiết bị
+      </a>
+      <a href="device-management.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        Quản lý thiết bị
+      </a>
+      <a href="resreach.html" class="nav-link">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.65" y1="16.65" x2="21" y2="21"/></svg>
+        Tra cứu
+      </a>
+      <a href="settings.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        Cài đặt
+      </a>
+      <a href="about.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        Thông tin
+      </a>
+    </div>
+    <div class="sidebar-color-picker mt-auto">
+      <div class="palette-btn" tabindex="0">
+        <svg class="palette-icon" viewBox="0 0 24 24" fill="#1976ff"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.97 4.03 9 9 9 1.1 0 2-.9 2-2 0-.55-.45-1-1-1h-1c-1.1 0-2-.9-2-2s.9-2 2-2h4c2.21 0 4-1.79 4-4 0-5.52-4.48-10-10-10zm-4 7c-.83 0-1.5-.67-1.5-1.5S7.17 6 8 6s1.5.67 1.5 1.5S8.83 9 8 9zm8 0c-.83 0-1.5-.67-1.5-1.5S15.17 6 16 6s1.5.67 1.5 1.5S16.83 9 16 9zm-8 4c-.83 0-1.5-.67-1.5-1.5S7.17 10 8 10s1.5.67 1.5 1.5S8.83 13 8 13zm8 0c-.83 0-1.5-.67-1.5-1.5S15.17 10 16 10s1.5.67 1.5 1.5S16.83 13 16 13z"/></svg>
+        <input type="color" id="sidebarColor" title="Đổi màu sidebar" />
+      </div>
+      <span class="color-label">Đổi màu</span>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="header-bar">
+      <div>
+        <h3 class="fw-bold mb-0" style="font-family:'Inter',sans-serif;font-size:2.3rem;background:linear-gradient(90deg,#1976ff,#43e97b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 2px 8px #1976ff22;">Quản lý thiết bị</h3>
+        <small class="text-secondary">Thông tin thiết bị</small>
+      </div>
+      <div class="d-flex align-items-center">
+        <span class="me-2 text-secondary">Admin Panel</span>
+        <span class="user-icon" style="background:var(--main-light);border-radius:50%;padding:8px;box-shadow:0 2px 8px #0001;"><svg width="32" height="32" fill="#888"><use xlink:href="#user" /></svg></span>
+      </div>
+    </div>
+
+    <div class="card device-info-card shadow rounded-4 border-0 mb-4 p-3" style="background:#fff;">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+          <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm" style="background:#1976ff; color:#fff; border-radius:12px; min-width:140px;"><svg width="16" height="16" class="me-1"><use xlink:href="#chip" /></svg> Mã thiết bị: <span id="deviceIdText" class="ms-1"></span></span>
+          <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm" style="background:#555; color:#fff; border-radius:12px; min-width:170px;"><svg width="16" height="16" class="me-1"><use xlink:href="#tag" /></svg> Tên thiết bị: <span id="deviceCode" class="ms-1"></span></span>
+          <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+            <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm" style="background:#ffc107; color:#111; border-radius:12px; min-width:260px;"><svg width="16" height="16" class="me-1"><use xlink:href="#calendar" /></svg> Lần kiểm tra gần nhất: <span class="update-time ms-1" id="lastCheck"></span></span>
+            <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm ms-2" style="background:#e3f0ff; color:#1976ff; border-radius:12px; min-width:260px;">
+              <svg width="16" height="16" class="me-1"><use xlink:href="#clock" /></svg>
+              Chu kỳ cập nhật:
+              <div class="dropdown ms-2 d-inline-block">
+                <button class="btn btn-sm dropdown-toggle fw-semibold" style="background:transparent;color:#1976ff;border:none;box-shadow:none;padding:0;" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
+                  <span id="currentInterval">10 phút</span>
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton">
+                  <li><a class="dropdown-item" href="#" data-value="2">2 phút</a></li>
+                  <li><a class="dropdown-item" href="#" data-value="10">10 phút</a></li>
+                  <li><a class="dropdown-item" href="#" data-value="30">30 phút</a></li>
+                  <li><a class="dropdown-item" href="#" data-value="60">1 tiếng</a></li>
+                </ul>
+              </div>
+            </span>
+            <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm ms-2" style="background:#00cfff; color:#000; border-radius:12px; min-width:140px; cursor:pointer; gap:6px;" onclick="alert('Thiết bị đang khởi động lại...')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#000" class="bi bi-bootstrap-reboot me-1" viewBox="0 0 16 16"><path d="M8.21 1.094a.5.5 0 0 1 .58.413l.5 3a.5.5 0 0 1-.413.58l-3 .5a.5.5 0 1 1-.167-.986l2.09-.348A6 6 0 1 0 14 8a.5.5 0 0 1 1 0A7 7 0 1 1 7.09 1.26l.348-2.09a.5.5 0 0 1 .772-.076z"/></svg>
+              Restart
+            </span>
+          </div>
+        </div>
+        <div class="d-flex align-items-center flex-shrink-0" style="min-width:220px;">
+          <span class="me-2 d-flex align-items-center text-success fw-semibold"><svg width="18" height="18" fill="#2ee59d"><use xlink:href="#pin" /></svg> <span class="ms-1">Pin:</span></span>
+          <div class="progress flex-grow-1 me-2" style="height:12px; min-width:100px; background:#e0f7fa;">
+            <div class="progress-bar" style="width: 100%; background: linear-gradient(90deg, #43e97b 0%, #38f9d7 100%);"></div>
+          </div>
+          <span class="fw-bold text-dark">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-8">
+        <div class="row g-4">
+          <div class="col-12">
+            <div class="chart-box shadow rounded-4 p-4" style="box-shadow:0 8px 32px #fbc02d22;background:#fff;border-radius:2rem;">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="text-start text-secondary fw-semibold" id="chartDate" style="font-size:1.1rem;"></div>
+                <div></div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0 d-flex align-items-center"><svg width="22" height="22" fill="#fbc02d" class="me-2"><use xlink:href="#bolt" /></svg> Dòng rò</h6>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-warning btn-sm fw-bold px-4 py-2 shadow-sm" id="resetZoomBtn" type="button" style="border-radius:1rem;font-size:1rem;letter-spacing:1px;">Reset Zoom</button>
+                </div>
+              </div>
+              <div id="leakageEChart" style="width:100%;height:450px;"></div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="info-box row text-center g-3">
+              <div class="col-12 col-md-3">
+                <div class="info-card shadow-sm py-3 h-100 bg-gradient bg-info-subtle d-flex flex-column align-items-center justify-content-center">
+                  <div class="mb-2"><svg width="32" height="32" fill="#1976ff"><use xlink:href="#bolt" /></svg></div>
+                  <div class="info-label mb-1">Dòng rò hiện tại</div>
+                  <div class="info-value display-6" id="currentLeakage">0.00 mA</div>
+                  <div class="text-secondary mt-1" id="currentLeakageTime" style="font-size:1rem;"></div>
+                </div>
+              </div>
+              <div class="col-12 col-md-3">
+                <div class="info-card shadow-sm py-3 h-100 bg-gradient bg-primary-subtle d-flex flex-column align-items-center justify-content-center">
+                  <div class="mb-2"><svg width="32" height="32" fill="#1976d2"><use xlink:href="#temp" /></svg></div>
+                  <div class="info-label mb-1">Nhiệt độ hiện tại</div>
+                  <div class="info-value display-6" id="currentTemp">25°C</div>
+                </div>
+              </div>
+              <div class="col-12 col-md-3">
+                <div class="info-card shadow-sm py-3 h-100 bg-gradient bg-success-subtle d-flex flex-column align-items-center justify-content-center">
+                  <div class="mb-2"><svg width="32" height="32" fill="#43a047"><use xlink:href="#humidity" /></svg></div>
+                  <div class="info-label mb-1">Độ ẩm hiện tại</div>
+                  <div class="info-value display-6" id="currentHumidity">60%</div>
+                </div>
+              </div>
+              <div class="col-12 col-md-3">
+                <div class="info-card shadow-sm py-3 h-100 bg-gradient bg-warning-subtle d-flex flex-column align-items-center justify-content-center">
+                  <div class="mb-2"><svg width="32" height="32" fill="#fbc02d"><use xlink:href="#power" /></svg></div>
+                  <div class="info-label mb-1">Tổn thất điện áp</div>
+                  <div class="info-value display-6" id="currentPowerLoss">0.5kWh</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="row g-3 align-items-stretch mb-4">
+          <div class="col-6">
+            <div class="card shadow rounded-4 border-0 d-flex align-items-center justify-content-center p-2" style="height:auto;">
+              <img id="sucImage" src="anh/Chuoisutim.svg" alt="Chuỗi sứ" class="img-fluid rounded-4 shadow-sm" style="max-height:540px;max-width:100%;object-fit:contain;display:block;margin:auto;" />
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="card shadow rounded-4 h-100 text-center border-0 d-flex flex-column justify-content-center p-3">
+              <div class="card-body d-flex flex-column justify-content-center align-items-center">
+                <div class="mb-2"><svg width="32" height="32" fill="#fbc02d"><use xlink:href="#bolt" /></svg></div>
+                <div class="info-label mb-1">Dòng rò lớn nhất</div>
+                <div class="info-value display-6 mb-2" id="maxLeakage">0.0 mA</div>
+                <button class="btn btn-outline-danger btn-sm px-3" id="resetMaxBtn"><svg width="18" height="18" class="me-1" fill="none" stroke="currentColor" stroke-width="2"><use xlink:href="#reset" /></svg>Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="map-box shadow rounded-4 mt-3">
+          <h6 class="fw-bold mb-3 d-flex align-items-center"><svg width="20" height="20" fill="#43a047" class="me-2"><use xlink:href="#mapicon" /></svg> Vị trí thiết bị</h6>
+          <div id="map"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <svg style="display:none">
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 8-6 8-6s8 2 8 6v2H4v-2z"/></symbol>
+    <symbol id="chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M4 4v2m0 12v2m16-2v2m0-16v2M2 12h2m16 0h2M12 2v2m0 16v2"/></symbol>
+    <symbol id="tag" viewBox="0 0 24 24"><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7"/><path d="M9 21V9a3 3 0 0 1 6 0v12"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="temp" viewBox="0 0 24 24"><path d="M17 17.2V5a5 5 0 0 0-10 0v12.2A7 7 0 1 0 17 17.2ZM12 22a5 5 0 0 1-5-5c0-2.5 2-4.5 5-4.5s5 2 5 4.5a5 5 0 0 1-5 5Z"/></symbol>
+    <symbol id="humidity" viewBox="0 0 24 24"><path d="M12 2C12 2 7 8.5 7 13a5 5 0 0 0 10 0c0-4.5-5-11-5-11Z"/></symbol>
+    <symbol id="power" viewBox="0 0 24 24"><path d="M13 2v10h5l-6 10V12H7l6-10Z"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+    <symbol id="mapicon" viewBox="0 0 24 24"><path d="M9 18V5l7-2v13"/><path d="M9 18l7-2"/><path d="M9 18l-7-2V3l7 2"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M1 4v6h6"/><path d="M3.51 9A9 9 0 1 0 21 12"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  </svg>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Lấy id thiết bị từ query
+    const deviceId = parseInt(getQueryParam('id') || '1', 10);
+    
+    // Kết nối server
+    const SERVER_BASE = (localStorage.getItem('serverBase') || 'http://localhost:3001').replace(/\/$/, '');
+    
+    // Biến lưu thông tin thiết bị
+    let currentDevice = null;
+    let isLoading = false;
+    let retryCount = 0;
+    const MAX_RETRIES = 3;
+
+    // Loading States Management - Chỉ cho các phần động
+    function showLoading() {
+      isLoading = true;
+      // Không cần loading overlay toàn trang
+    }
+
+    function hideLoading() {
+      isLoading = false;
+      // Không cần loading overlay toàn trang
+    }
+
+    function showSkeleton(elementId) {
+      const element = document.getElementById(elementId);
+      if (element) {
+        element.innerHTML = '<div class="loading-skeleton" style="height: 100%; border-radius: 8px;"></div>';
+      }
+    }
+
+    function hideSkeleton(elementId) {
+      const element = document.getElementById(elementId);
+      if (element && element.querySelector('.loading-skeleton')) {
+        element.querySelector('.loading-skeleton').remove();
+      }
+    }
+
+    // Load thông tin thiết bị từ server với retry logic
+    async function loadDeviceInfo() {
+      try {
+        const response = await fetch(`${SERVER_BASE}/api/devices`, {
+          cache: 'no-cache',
+          headers: { 'Cache-Control': 'no-cache' }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          const device = data.devices.find(d => d.id === deviceId);
+          if (device) {
+            currentDevice = device; // Lưu thông tin thiết bị
+            
+            // Cập nhật với transition mượt mà
+            const deviceIdEl = document.getElementById('deviceIdText');
+            const deviceCodeEl = document.getElementById('deviceCode');
+            const lastCheckEl = document.getElementById('lastCheck');
+            
+            if (deviceIdEl) {
+              deviceIdEl.textContent = device.serial;
+            }
+            
+            if (deviceCodeEl) {
+              deviceCodeEl.textContent = device.code;
+            }
+            
+            if (lastCheckEl) {
+              lastCheckEl.textContent = 'Đang cập nhật...';
+            }
+            
+            retryCount = 0; // Reset retry count on success
+          }
+        } else {
+          throw new Error(`HTTP ${response.status}`);
+        }
+      } catch (e) {
+        console.warn('Không thể kết nối server, sử dụng dữ liệu fallback:', e.message);
+        
+        // Fallback nếu không kết nối được server
+        const meta = deviceMeta[deviceId] || deviceMeta[1];
+        const deviceIdEl = document.getElementById('deviceIdText');
+        const deviceCodeEl = document.getElementById('deviceCode');
+        const lastCheckEl = document.getElementById('lastCheck');
+        
+        if (deviceIdEl) {
+          deviceIdEl.textContent = meta.serial || String(deviceId);
+        }
+        
+        if (deviceCodeEl) {
+          deviceCodeEl.textContent = meta.code;
+        }
+        
+        if (lastCheckEl) {
+          lastCheckEl.textContent = meta.last;
+        }
+        
+        // Retry logic
+        if (retryCount < MAX_RETRIES) {
+          retryCount++;
+          setTimeout(() => {
+            console.log(`Retry ${retryCount}/${MAX_RETRIES} - Load device info`);
+            loadDeviceInfo();
+          }, 2000 * retryCount); // Exponential backoff
+        }
+      }
+    }
+    
+    // Khởi tạo thông tin thiết bị
+    loadDeviceInfo();
+
+    // Dữ liệu biểu đồ
+    const labels = []; const leakageData = [];
+    var echart = echarts.init(document.getElementById('leakageEChart'));
+    var option = { tooltip:{ trigger:'axis', backgroundColor:'#fffbea', borderColor:'#fbc02d', borderWidth:2, textStyle:{ color:'#333', fontWeight:700, fontSize:16, fontFamily:'Inter, Arial, sans-serif' }, formatter:function(params){ const p=params[0]; return `<div style='font-size:1.1rem;'><b>Thời gian:</b> ${p.data[0]}<br/><b>Dòng rò:</b> <span style='color:#fbc02d;font-size:1.3rem;'>${p.data[1]} mA</span></div>`; } }, legend:{ data:['Dòng rò'], top:0, left:'center', icon:'circle', itemWidth:18, itemHeight:18, textStyle:{ color:'#fbc02d', fontWeight:700, fontSize:16 } }, grid:{ left:40, right:20, top:50, bottom:50, containLabel:true }, dataZoom:[ {type:'slider', xAxisIndex:0, start:85, end:100, height:18, bottom:8, borderRadius:8 }, {type:'inside', xAxisIndex:0 } ], xAxis:{ type:'category', data:labels, axisLabel:{ fontWeight:700, color:'#666', rotate:30, fontSize:14 }, boundaryGap:false, axisLine:{ lineStyle:{ color:'#fbc02d', width:2 } }, axisTick:{ show:false } }, yAxis:{ type:'value', name:'mA', nameTextStyle:{ fontWeight:700, color:'#888', align:'left' }, axisLabel:{ fontWeight:700, color:'#666', fontSize:14 }, splitLine:{ lineStyle:{ color:'#fbc02d33', type:'dashed', width:2 } }, axisLine:{ show:false }, axisTick:{ show:false } }, series:[ { name:'Dòng rò', type:'line', data:leakageData, symbol:'circle', symbolSize:10, lineStyle:{ width:6, color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#1976ff'},{offset:1,color:'#43e97b'}]), shadowColor:'#1976ff66', shadowBlur:10 }, itemStyle:{ color:'#fff', borderColor:'#1976ff', borderWidth:3, shadowColor:'#1976ff', shadowBlur:8 }, areaStyle:{ color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#1976ff33'},{offset:1,color:'#fff0'}]) }, smooth:true, animation:false } ] };
+    echart.setOption(option);
+    document.getElementById('resetZoomBtn').onclick = function(){ echart.dispatchAction({ type:'dataZoom', start:85, end:100 }); };
+    
+    // (Đã bỏ nút Force Refresh)
+
+    function hhmmFromISO(ts){ const d = new Date(ts); const h = d.getHours().toString().padStart(2,'0'); const m = d.getMinutes().toString().padStart(2,'0'); return `${h}:${m}`; }
+
+    function applyChartUpdate(){
+      // Tắt animation để tránh nháy màn hình
+      echart.setOption({ 
+        xAxis: { data: labels }, 
+        series: [{ data: leakageData }],
+        animation: false // Tắt animation
+      });
+    }
+
+    // Cập nhật chỉ số hiện tại với transition mượt mà
+    function setCurrent(leakageVal, tsISO){
+      const leakageEl = document.getElementById('currentLeakage');
+      const timeEl = document.getElementById('currentLeakageTime');
+      
+      if (leakageEl) {
+        leakageEl.textContent = leakageVal.toFixed(2) + ' mA';
+      }
+      
+      if (timeEl) {
+        timeEl.textContent = 'Lúc: ' + hhmmFromISO(tsISO);
+      }
+    }
+
+    // Tải lịch sử từ server với loading state
+    async function loadHistory(){
+      try {
+        // Show loading state
+        const chartContainer = document.querySelector('#leakageChart');
+        if (chartContainer) {
+          chartContainer.innerHTML = '<div class="loading-skeleton" style="height: 400px; border-radius: 8px;"></div>';
+        }
+        
+        // Force clear arrays trước khi load
+        labels.length = 0;
+        leakageData.length = 0;
+        
+        // Thêm cache busting cho history
+        const timestamp = Date.now();
+        const resp = await fetch(`${SERVER_BASE}/api/devices/${deviceId}/history?limit=200&t=${timestamp}&_=${Math.random()}`, {
+          cache: 'no-cache',
+          headers: { 
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
+        });
+        
+        if (!resp.ok) throw new Error('history fetch failed');
+        const json = await resp.json();
+        const records = Array.isArray(json) ? json : (json.records || []);
+        for (const rec of records) { 
+          labels.push(hhmmFromISO(rec.timestamp)); 
+          leakageData.push([labels[labels.length-1], Number(rec.leakage_mA || 0)]); 
+        }
+        
+        // Debug logging
+        console.log('📈 Load History:', {
+          recordsCount: records.length,
+          firstTime: records[0]?.timestamp,
+          lastTime: records[records.length-1]?.timestamp,
+          totalPoints: labels.length
+        });
+        
+        // Cập nhật biểu đồ không animation
+        applyChartUpdate();
+        
+        // set max from history
+        let maxVal = getMaxLeakage();
+        for (const v of leakageData) { if (v[1] > maxVal) maxVal = v[1]; }
+        setMaxLeakage(maxVal);
+        
+      } catch(e){
+        console.warn('Không thể tải lịch sử từ server:', e.message);
+        // Không sinh dữ liệu giả để tránh ghi đè dữ liệu thật
+      }
+    }
+
+    // Poll latest - cập nhật mượt mà không skeleton
+    async function pollLatest(){
+      try {
+        // Thêm cache busting để đảm bảo dữ liệu mới
+        const timestamp = Date.now();
+        const resp = await fetch(`${SERVER_BASE}/api/devices/${deviceId}/latest?t=${timestamp}`, {
+          cache: 'no-cache',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
+        });
+        if (!resp.ok) throw new Error('latest fetch failed');
+        const rec = await resp.json();
+        const lab = hhmmFromISO(rec.timestamp);
+        
+        // Cập nhật trực tiếp với transition mượt mà
+        setCurrent(Number(rec.leakage_mA || 0), rec.timestamp);
+        
+        // Cập nhật nhiệt độ và độ ẩm nếu có
+        if (typeof rec.temperature_C === 'number') {
+          const tempEl = document.getElementById('currentTemp');
+          if (tempEl) {
+            tempEl.textContent = rec.temperature_C + '°C';
+          }
+        }
+        if (typeof rec.humidity_pct === 'number') {
+          const humidityEl = document.getElementById('currentHumidity');
+          if (humidityEl) {
+            humidityEl.textContent = rec.humidity_pct + '%';
+          }
+        }
+        
+        // Đưa vào biểu đồ - cập nhật mỗi khi có dữ liệu mới
+        if (labels.length === 0 || labels[labels.length-1] !== lab){
+          labels.push(lab);
+          leakageData.push([lab, Number(rec.leakage_mA || 0)]);
+          if (labels.length > 200){ labels.shift(); leakageData.shift(); }
+          
+          // Debug logging
+          console.log('📊 Cập nhật biểu đồ:', {
+            time: lab,
+            leakage: rec.leakage_mA,
+            totalPoints: labels.length,
+            lastPoint: labels[labels.length-1]
+          });
+          
+          // Cập nhật biểu đồ ngay lập tức với dữ liệu mới
+          applyChartUpdate();
+        }
+        
+        if (Number(rec.leakage_mA || 0) > getMaxLeakage()) setMaxLeakage(Number(rec.leakage_mA || 0));
+        
+        // cập nhật last check
+        const lastCheckEl = document.getElementById('lastCheck');
+        if (lastCheckEl) {
+          lastCheckEl.textContent = hhmmFromISO(rec.timestamp) + ' (server)';
+        }
+        
+      } catch(e){
+        console.warn('Không thể cập nhật dữ liệu mới nhất:', e.message);
+        // im lặng nếu server chưa sẵn sàng
+      }
+    }
+
+    // Load chu kỳ hiện tại từ server
+    async function loadCurrentInterval() {
+      try {
+        // Sử dụng serial nếu có, fallback về ID
+        const identifier = currentDevice?.serial || deviceId;
+        const resp = await fetch(`${SERVER_BASE}/api/devices/${identifier}/interval`);
+        if (resp.ok) {
+          const data = await resp.json();
+          const seconds = data.interval_seconds;
+          
+          // Chuyển đổi giây thành text hiển thị
+          let displayText = '10 phút'; // mặc định
+          if (seconds === 120) displayText = '2 phút';
+          else if (seconds === 600) displayText = '10 phút';
+          else if (seconds === 1800) displayText = '30 phút';
+          else if (seconds === 3600) displayText = '1 tiếng';
+          
+          document.getElementById('currentInterval').textContent = displayText;
+          console.log('Chu kỳ hiện tại:', displayText, '(' + seconds + 's)');
+        }
+      } catch (e) {
+        console.log('Không thể lấy chu kỳ từ server');
+      }
+    }
+
+    // Khởi động - chỉ load các phần động
+    (async function init(){
+      try {
+        // Load các thông tin song song để tăng tốc
+        const [historyResult, latestResult, intervalResult] = await Promise.allSettled([
+          loadHistory(),
+          pollLatest(),
+          loadCurrentInterval()
+        ]);
+        
+        // Log kết quả
+        console.log('Initialization results:', {
+          history: historyResult.status,
+          latest: latestResult.status,
+          interval: intervalResult.status
+        });
+        
+      } catch (error) {
+        console.error('Initialization error:', error);
+      }
+      
+      // Set intervals - tăng thời gian để giảm load và nháy màn hình
+      setInterval(pollLatest, 60000); // Cập nhật mỗi 1 phút thay vì 30 giây
+      setInterval(loadCurrentInterval, 120000); // Cập nhật chu kỳ mỗi 2 phút
+      setInterval(loadHistory, 300000); // Reload history mỗi 5 phút để có dữ liệu mới
+    })();
+
+    // Leaflet map
+    var map = L.map('map').setView([10.123, 105.456], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    var customIcon = L.icon({ iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png', iconSize: [38, 38], iconAnchor: [19, 38], popupAnchor: [0, -38] });
+    L.marker([10.123, 105.456], {icon: customIcon}).addTo(map).bindPopup('<b>Thiết bị tại đây</b><br>Phú Hữu').openPopup();
+
+    // Max leakage lưu localStorage theo id
+    function getMaxLeakage(){ return parseFloat(localStorage.getItem('maxLeakage_'+deviceId) || '0'); }
+    function setMaxLeakage(val){ localStorage.setItem('maxLeakage_'+deviceId, val.toFixed(2)); document.getElementById('maxLeakage').textContent = val.toFixed(2) + ' mA'; updateSucImage(val); }
+    let maxLeakage = getMaxLeakage(); for (const v of leakageData) { if (v[1] > maxLeakage) maxLeakage = v[1]; } setMaxLeakage(maxLeakage);
+    document.getElementById('resetMaxBtn').onclick = function(){ setMaxLeakage(0); };
+    function updateSucImage(val){ let img = 'Chuoisuxanh.svg'; if (val > 0.5) img = 'Chuoisutim.svg'; else if (val > 0.1) img = 'Chuoisudo.svg'; else if (val > 0.07) img = 'Chuoisuvang.svg'; document.getElementById('sucImage').src = 'anh/' + img; }
+    updateSucImage(maxLeakage);
+
+    // Ngày hiện tại
+    const d = new Date(); const dateStr = d.toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' });
+    document.getElementById('chartDate').textContent = dateStr;
+
+    // Đổi màu sidebar
+    const sidebar = document.querySelector('.sidebar'); const colorInput = document.getElementById('sidebarColor');
+    const savedColor = localStorage.getItem('sidebarColor'); if (savedColor) { sidebar.style.setProperty('--sidebar-bg', savedColor); colorInput.value = savedColor.startsWith('linear') ? '#6c7ae0' : savedColor; }
+    colorInput.addEventListener('input',(e)=>{ const color = e.target.value; sidebar.style.setProperty('--sidebar-bg', color); localStorage.setItem('sidebarColor', color); });
+    // Dropdown interval - đồng bộ với server
+    document.addEventListener('DOMContentLoaded', function(){ 
+      document.querySelectorAll('.dropdown-menu .dropdown-item').forEach(function(item){ 
+        item.addEventListener('click', function(e){ 
+          e.preventDefault(); 
+          const val = this.textContent; 
+          document.getElementById('currentInterval').textContent = val;
+          
+          // Chuyển đổi text thành giây
+          let seconds = 600; // mặc định 10 phút
+          if (val.includes('2 phút')) seconds = 120;
+          else if (val.includes('10 phút')) seconds = 600;
+          else if (val.includes('30 phút')) seconds = 1800;
+          else if (val.includes('1 tiếng')) seconds = 3600;
+          
+          // Gửi lên server (sử dụng serial nếu có)
+          const identifier = currentDevice?.serial || deviceId;
+          fetch(`${SERVER_BASE}/api/devices/${identifier}/interval`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ interval_seconds: seconds })
+          }).then(resp => resp.json()).then(data => {
+            console.log('Chu kỳ đã cập nhật:', data);
+          }).catch(err => {
+            console.error('Lỗi cập nhật chu kỳ:', err);
+          });
+        }); 
+      }); 
+    });
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,14 @@
+{
+  "devices": [
+    {
+      "id": 1,
+      "name": "Thiết bị 1",
+      "code": "DEV001",
+      "serial": "LR-6F4H-1Z9C-4HHH",
+      "location": "asa",
+      "description": "Thiết bị chính",
+      "enabled": true,
+      "created_at": "2025-09-13T02:22:18.040Z"
+    }
+  ]
+}

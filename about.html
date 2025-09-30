@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông tin hệ thống</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --main: #6c7ae0;
+      --main-dark: #5a68c7;
+      --main-light: #e3e9f7;
+      --accent: #fbc02d;
+      --success: #43a047;
+      --danger: #e57373;
+      --info: #4fc3f7;
+      --radius: 1.5rem;
+      --shadow: 0 4px 24px #0001;
+      --font: 'Inter', Arial, sans-serif;
+    }
+    html, body { font-family: var(--font); background: #f4f6fa; }
+    .sidebar {
+      min-height: 100vh;
+      background: var(--sidebar-bg, linear-gradient(135deg, #5a68c7 0%, #6c7ae0 100%));
+      color: #fff;
+      width: 240px;
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 1000;
+      border-top-right-radius: 2.5rem;
+      border-bottom-right-radius: 2.5rem;
+      box-shadow: 0 8px 32px #0002;
+      transition: box-shadow 0.2s, background 0.3s;
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar .nav-link {
+      color: #fff;
+      font-size: 1.15rem;
+      border-radius: 1.2rem;
+      margin-bottom: 8px;
+      transition: background 0.2s, transform 0.2s, color 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      padding: 12px 18px;
+    }
+    .sidebar .nav-link.active, .sidebar .nav-link:hover {
+      background: #fff;
+      color: #1976ff;
+      transform: translateX(6px) scale(1.06);
+      box-shadow: 0 4px 16px #1976ff22;
+    }
+    .sidebar .nav-link svg {
+      opacity: 1;
+      width: 24px;
+      height: 24px;
+      transition: filter 0.2s;
+      filter: drop-shadow(0 2px 8px #1976ff33);
+    }
+    .sidebar .nav-link.active svg, .sidebar .nav-link:hover svg {
+      filter: drop-shadow(0 2px 8px #1976ff88);
+    }
+    .sidebar .logo-box {
+      background: #fff;
+      border-radius: 2rem;
+      box-shadow: 0 4px 24px #1976ff22;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 120px;
+      min-height: 90px;
+      margin-bottom: 24px;
+      border: 2.5px solid #1976ff33;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .sidebar .logo-box:hover {
+      box-shadow: 0 8px 32px #1976ff44;
+      border-color: #1976ff88;
+    }
+    .main-content {
+      margin-left: 220px;
+      padding: 32px 24px 24px 32px;
+      min-height: 100vh;
+      background: #f4f6fa;
+    }
+    .header-bar {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 32px 16px 32px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header-bar h3 {
+      font-weight: 700;
+      font-size: 2rem;
+      margin-bottom: 0.25rem;
+    }
+    .header-bar .user-icon {
+      background: var(--main-light);
+      border-radius: 50%;
+      padding: 8px;
+      box-shadow: 0 2px 8px #0001;
+      margin-left: 8px;
+      transition: box-shadow 0.2s;
+    }
+    .header-bar .user-icon:hover {
+      box-shadow: 0 6px 24px #0002;
+    }
+    .device-card {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin-bottom: 24px;
+      transition: transform 0.2s, box-shadow 0.2s;
+      border: none;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+      position: relative;
+      overflow: hidden;
+    }
+    .device-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, var(--main) 0%, var(--main-dark) 100%);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .device-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 32px #0002;
+      color: inherit;
+    }
+    .device-card:hover::before {
+      opacity: 1;
+    }
+    .device-card .badge {
+      font-size: 0.9rem;
+      padding: 0.5em 1em;
+      border-radius: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .device-card .badge.bg-success {
+      background: linear-gradient(135deg, #43a047 0%, #2e7d32 100%) !important;
+    }
+    .device-card .badge.bg-warning {
+      background: linear-gradient(135deg, #ffa000 0%, #f57c00 100%) !important;
+    }
+    .device-card .badge.bg-danger {
+      background: linear-gradient(135deg, #e53935 0%, #c62828 100%) !important;
+    }
+    .device-card .device-name {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin: 12px 0;
+      color: var(--main-dark);
+    }
+    .device-card .device-info {
+      color: #666;
+      font-size: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .device-card .device-info i {
+      width: 20px;
+      margin-right: 8px;
+      color: var(--main);
+    }
+    .device-card .device-status {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .device-card .device-status .update-time {
+      color: #888;
+      font-size: 0.9rem;
+    }
+    .device-card .device-status svg {
+      color: var(--main);
+      transition: transform 0.2s;
+    }
+    .device-card:hover .device-status svg {
+      transform: translateX(4px);
+    }
+    .device-search {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .device-search .form-control {
+      border-radius: 1rem;
+      border: 2px solid #eee;
+      padding: 12px 20px;
+      font-size: 1rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .device-search .form-control:focus {
+      border-color: var(--main);
+      box-shadow: 0 0 0 4px var(--main-light);
+    }
+    .device-search .input-group-text {
+      background: var(--main);
+      border: none;
+      border-radius: 1rem;
+      padding: 12px 20px;
+      color: #fff;
+    }
+    .device-search .input-group-text svg {
+      width: 20px;
+      height: 20px;
+    }
+    @media (max-width: 900px) {
+      .main-content { margin-left: 0; padding: 16px; }
+      .sidebar { position: static; width: 100%; min-height: unset; border-radius: 0; }
+      .header-bar { padding: 16px; }
+    }
+    @media (max-width: 600px) {
+      .header-bar h3 { font-size: 1.2rem; }
+      .device-card .device-name { font-size: 1.2rem; }
+      .device-card .device-info { font-size: 1rem; }
+    }
+    .sidebar-color-picker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: auto;
+      margin-bottom: 22px;
+      height: 56px;
+      min-height: 56px;
+    }
+    .sidebar-color-picker .palette-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 12px #1976ff33, 0 1.5px 6px #0001;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 2.5px solid #e3e9f7;
+      transition: box-shadow 0.2s, border-color 0.2s, transform 0.18s;
+      position: relative;
+      z-index: 2;
+    }
+    .sidebar-color-picker .palette-btn:hover,
+    .sidebar-color-picker:focus-within .palette-btn {
+      box-shadow: 0 4px 18px #1976ff55, 0 2px 8px #0002;
+      border-color: #1976ff;
+      transform: scale(1.08);
+    }
+    .sidebar-color-picker .palette-icon {
+      width: 26px;
+      height: 26px;
+      filter: drop-shadow(0 2px 8px #1976ff33);
+      display: block;
+    }
+    .sidebar-color-picker input[type="color"] {
+      position: absolute;
+      left: 0; top: 0;
+      width: 44px;
+      height: 44px;
+      opacity: 0;
+      cursor: pointer;
+      border-radius: 50%;
+      z-index: 3;
+    }
+    .sidebar-color-picker .color-label {
+      opacity: 0;
+      pointer-events: none;
+      margin-left: 0.5rem;
+      background: #fff;
+      color: #1976ff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      border-radius: 1rem;
+      box-shadow: 0 2px 8px #1976ff22;
+      padding: 4px 16px 4px 14px;
+      transition: opacity 0.18s, margin-left 0.18s;
+      white-space: nowrap;
+      min-width: 70px;
+      text-align: left;
+      letter-spacing: 0.5px;
+      position: static;
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar d-flex flex-column p-3">
+    <div class="logo-box">
+      <img src="logo/logo.svg" alt="Logo" style="max-width:90%;max-height:90px;object-fit:contain;display:block;border-radius:18px;" />
+    </div>
+    <div class="px-3">
+      <a href="index.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+        </svg>
+        Dashboard
+      </a>
+      <a href="devices.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/>
+        </svg>
+        Thiết bị
+      </a>
+      <a href="device-management.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        Quản lý thiết bị
+      </a>
+      <a href="resreach.html" class="nav-link">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="16.65" y1="16.65" x2="21" y2="21"/>
+        </svg>
+        Tra cứu
+      </a>
+      <a href="settings.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+        </svg>
+        Cài đặt
+      </a>
+      <a href="about.html" class="nav-link active">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+        </svg>
+        Thông tin
+      </a>
+    </div>
+    <div class="sidebar-color-picker mt-auto">
+      <div class="palette-btn" tabindex="0">
+        <svg class="palette-icon" viewBox="0 0 24 24" fill="#1976ff"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.97 4.03 9 9 9 1.1 0 2-.9 2-2 0-.55-.45-1-1-1h-1c-1.1 0-2-.9-2-2s.9-2 2-2h4c2.21 0 4-1.79 4-4 0-5.52-4.48-10-10-10zm-4 7c-.83 0-1.5-.67-1.5-1.5S7.17 6 8 6s1.5.67 1.5 1.5S8.83 9 8 9zm8 0c-.83 0-1.5-.67-1.5-1.5S15.17 6 16 6s1.5.67 1.5 1.5S16.83 9 16 9zm-8 4c-.83 0-1.5-.67-1.5-1.5S7.17 10 8 10s1.5.67 1.5 1.5S8.83 13 8 13zm8 0c-.83 0-1.5-.67-1.5-1.5S15.17 10 16 10s1.5.67 1.5 1.5S16.83 13 16 13z"/></svg>
+        <input type="color" id="sidebarColor" title="Đổi màu sidebar" />
+      </div>
+      <span class="color-label">Đổi màu</span>
+    </div>
+  </div>
+  <div class="main-content">
+    <div class="header-bar mb-4">
+      <div>
+        <h3 class="fw-bold mb-0" style="font-family:'Inter',sans-serif;font-size:2.3rem;background:linear-gradient(90deg,#1976ff,#43e97b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 2px 8px #1976ff22;">Thông tin hệ thống</h3>
+        <small class="text-secondary">Giới thiệu & liên hệ</small>
+      </div>
+    </div>
+    <div class="card p-4 shadow-lg border-0" style="max-width:600px;margin:auto;border-radius:2rem;background:linear-gradient(135deg,#e3f0ff 0%,#f8fcff 100%);">
+      <div class="text-center mb-3">
+        <img src="logo/logo.svg" alt="Logo" style="width:80px;height:80px;border-radius:1.2rem;box-shadow:0 4px 24px #1976ff22;">
+      </div>
+      <h4 class="mb-3 text-center" style="font-weight:700;color:#1976ff;"><i class="bi bi-info-circle-fill me-2"></i>Giám sát dòng rò điện – Dashboard</h4>
+      <ul class="list-unstyled mb-3 text-center">
+        <li><b>Phiên bản:</b> 1.0.0</li>
+        <li><b>Phát triển bởi:</b> Nhóm phát triển Demo</li>
+        <li><b>Liên hệ:</b> <a href="mailto:support@email.com">support@email.com</a> | 0123 456 789 | <a href="http://www.example.com" target="_blank">www.example.com</a></li>
+      </ul>
+      <div class="alert alert-primary text-center mb-3" style="border-radius:1rem;">
+        <b>Bản quyền © 2024 Nhóm phát triển Demo. Mọi quyền được bảo lưu.</b>
+      </div>
+      <hr>
+      <div class="mb-2 text-center" style="font-weight:600;color:#1976ff;">Hướng dẫn sử dụng nhanh</div>
+      <ul class="list-unstyled text-center mb-0">
+        <li><i class="bi bi-check-circle-fill text-success me-2"></i>Quản lý, giám sát và cảnh báo dòng rò điện theo thời gian thực.</li>
+        <li><i class="bi bi-check-circle-fill text-success me-2"></i>Tra cứu lịch sử, xuất Excel, nhận cảnh báo qua Email.</li>
+        <li><i class="bi bi-check-circle-fill text-success me-2"></i>Cập nhật firmware cho thiết bị dễ dàng.</li>
+      </ul>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Đổi màu sidebar
+    const colorPicker = document.querySelector('.sidebar-color-picker input[type="color"]');
+    const sidebar = document.querySelector('.sidebar');
+    const colorLabel = document.querySelector('.color-label');
+    const paletteBtn = document.querySelector('.palette-btn');
+
+    // Load màu đã lưu
+    const savedColor = localStorage.getItem('sidebarColor');
+    if (savedColor) {
+      sidebar.style.setProperty('--sidebar-bg', savedColor);
+      colorPicker.value = savedColor;
+    }
+
+    // Xử lý hover palette button
+    paletteBtn.addEventListener('mouseenter', () => {
+      colorLabel.style.opacity = '1';
+      colorLabel.style.marginLeft = '0.5rem';
+    });
+    paletteBtn.addEventListener('mouseleave', () => {
+      colorLabel.style.opacity = '0';
+      colorLabel.style.marginLeft = '0';
+    });
+
+    // Xử lý đổi màu
+    colorPicker.addEventListener('input', (e) => {
+      const color = e.target.value;
+      sidebar.style.setProperty('--sidebar-bg', color);
+      localStorage.setItem('sidebarColor', color);
+    });
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+</body>
+</html> 

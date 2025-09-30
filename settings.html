@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cài đặt - Giám sát dòng rò</title>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --main: #6c7ae0;
+      --main-dark: #5a68c7;
+      --main-light: #e3e9f7;
+      --accent: #fbc02d;
+      --success: #43a047;
+      --danger: #e57373;
+      --info: #4fc3f7;
+      --radius: 1.5rem;
+      --shadow: 0 4px 24px #0001;
+      --font: 'Inter', Arial, sans-serif;
+    }
+    html, body { font-family: var(--font); background: #f4f6fa; }
+    .sidebar {
+      min-height: 100vh;
+      background: var(--sidebar-bg, linear-gradient(135deg, #5a68c7 0%, #6c7ae0 100%));
+      color: #fff;
+      width: 240px;
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 1000;
+      border-top-right-radius: 2.5rem;
+      border-bottom-right-radius: 2.5rem;
+      box-shadow: 0 8px 32px #0002;
+      transition: box-shadow 0.2s, background 0.3s;
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar .nav-link {
+      color: #fff;
+      font-size: 1.15rem;
+      border-radius: 1.2rem;
+      margin-bottom: 8px;
+      transition: background 0.2s, transform 0.2s, color 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      padding: 12px 18px;
+    }
+    .sidebar .nav-link.active, .sidebar .nav-link:hover {
+      background: #fff;
+      color: #1976ff;
+      transform: translateX(6px) scale(1.06);
+      box-shadow: 0 4px 16px #1976ff22;
+    }
+    .sidebar .nav-link svg {
+      opacity: 1;
+      width: 24px;
+      height: 24px;
+      transition: filter 0.2s;
+      filter: drop-shadow(0 2px 8px #1976ff33);
+    }
+    .sidebar .nav-link.active svg, .sidebar .nav-link:hover svg {
+      filter: drop-shadow(0 2px 8px #1976ff88);
+    }
+    .sidebar .logo-box {
+      background: #fff;
+      border-radius: 2rem;
+      box-shadow: 0 4px 24px #1976ff22;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 120px;
+      min-height: 90px;
+      margin-bottom: 24px;
+      border: 2.5px solid #1976ff33;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .sidebar .logo-box:hover {
+      box-shadow: 0 8px 32px #1976ff44;
+      border-color: #1976ff88;
+    }
+    .main-content {
+      margin-left: 220px;
+      padding: 32px 24px 24px 32px;
+      min-height: 100vh;
+      background: #f4f6fa;
+    }
+    .header-bar {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 32px 16px 32px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header-bar h3 {
+      font-weight: 700;
+      font-size: 2rem;
+      margin-bottom: 0.25rem;
+    }
+    .header-bar .user-icon {
+      background: var(--main-light);
+      border-radius: 50%;
+      padding: 8px;
+      box-shadow: 0 2px 8px #0001;
+      margin-left: 8px;
+      transition: box-shadow 0.2s;
+    }
+    .header-bar .user-icon:hover {
+      box-shadow: 0 6px 24px #0002;
+    }
+    .settings-card {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .settings-card h4 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: var(--main-dark);
+    }
+    .form-label {
+      font-weight: 600;
+      color: #555;
+    }
+    .form-control {
+      border-radius: 12px;
+      border: 2px solid #eee;
+      padding: 12px 16px;
+      font-size: 1rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-control:focus {
+      border-color: var(--main);
+      box-shadow: 0 0 0 4px var(--main-light);
+    }
+    .btn-save {
+      background: var(--main);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 24px;
+      font-weight: 600;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-save:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px var(--main-light);
+    }
+    @media (max-width: 900px) {
+      .main-content { margin-left: 0; padding: 16px; }
+      .sidebar { position: static; width: 100%; min-height: unset; border-radius: 0; }
+      .header-bar { padding: 16px; }
+    }
+    @media (max-width: 600px) {
+      .header-bar h3 { font-size: 1.2rem; }
+      .settings-card h4 { font-size: 1.1rem; }
+    }
+    .sidebar-color-picker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: auto;
+      margin-bottom: 22px;
+      height: 56px;
+      min-height: 56px;
+    }
+    .sidebar-color-picker .palette-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 12px #1976ff33, 0 1.5px 6px #0001;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 2.5px solid #e3e9f7;
+      transition: box-shadow 0.2s, border-color 0.2s, transform 0.18s;
+      position: relative;
+      z-index: 2;
+    }
+    .sidebar-color-picker .palette-btn:hover,
+    .sidebar-color-picker:focus-within .palette-btn {
+      box-shadow: 0 4px 18px #1976ff55, 0 2px 8px #0002;
+      border-color: #1976ff;
+      transform: scale(1.08);
+    }
+    .sidebar-color-picker .palette-icon {
+      width: 26px;
+      height: 26px;
+      filter: drop-shadow(0 2px 8px #1976ff33);
+      display: block;
+    }
+    .sidebar-color-picker input[type="color"] {
+      position: absolute;
+      left: 0; top: 0;
+      width: 44px;
+      height: 44px;
+      opacity: 0;
+      cursor: pointer;
+      border-radius: 50%;
+      z-index: 3;
+    }
+    .sidebar-color-picker .color-label {
+      opacity: 0;
+      pointer-events: none;
+      margin-left: 0.5rem;
+      background: #fff;
+      color: #1976ff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      border-radius: 1rem;
+      box-shadow: 0 2px 8px #1976ff22;
+      padding: 4px 16px 4px 14px;
+      transition: opacity 0.18s, margin-left 0.18s;
+      white-space: nowrap;
+      min-width: 70px;
+      text-align: left;
+      letter-spacing: 0.5px;
+      position: static;
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar d-flex flex-column p-3">
+    <div class="logo-box">
+      <img src="logo/logo.svg" alt="Logo" style="max-width:90%;max-height:90px;object-fit:contain;display:block;border-radius:18px;" />
+    </div>
+    <div class="px-3">
+      <a href="index.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+        </svg>
+        Dashboard
+      </a>
+      <a href="devices.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/>
+        </svg>
+        Thiết bị
+      </a>
+      <a href="device-management.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+        Quản lý thiết bị
+      </a>
+      <a href="resreach.html" class="nav-link">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="16.65" y1="16.65" x2="21" y2="21"/>
+        </svg>
+        Tra cứu
+      </a>
+      <a href="settings.html" class="nav-link active">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+        </svg>
+        Cài đặt
+      </a>
+      <a href="about.html" class="nav-link">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+        </svg>
+        Thông tin
+      </a>
+    </div>
+    <div class="sidebar-color-picker mt-auto">
+      <div class="palette-btn" tabindex="0">
+        <svg class="palette-icon" viewBox="0 0 24 24" fill="#1976ff"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.97 4.03 9 9 9 1.1 0 2-.9 2-2 0-.55-.45-1-1-1h-1c-1.1 0-2-.9-2-2s.9-2 2-2h4c2.21 0 4-1.79 4-4 0-5.52-4.48-10-10-10zm-4 7c-.83 0-1.5-.67-1.5-1.5S7.17 6 8 6s1.5.67 1.5 1.5S8.83 9 8 9zm8 0c-.83 0-1.5-.67-1.5-1.5S15.17 6 16 6s1.5.67 1.5 1.5S16.83 9 16 9zm-8 4c-.83 0-1.5-.67-1.5-1.5S7.17 10 8 10s1.5.67 1.5 1.5S8.83 13 8 13zm8 0c-.83 0-1.5-.67-1.5-1.5S15.17 10 16 10s1.5.67 1.5 1.5S16.83 13 16 13z"/></svg>
+        <input type="color" id="sidebarColor" title="Đổi màu sidebar" />
+      </div>
+      <span class="color-label">Đổi màu</span>
+    </div>
+  </div>
+
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="header-bar">
+      <div>
+        <h3>Cài đặt</h3>
+        <p class="text-muted mb-0">Tùy chỉnh hệ thống</p>
+      </div>
+      <div class="d-flex align-items-center">
+        <span class="text-muted me-3">Admin</span>
+        <div class="user-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <!-- Thay Cài đặt chung bằng 4 ô điền công thức tính toán cho 4 máy -->
+      <div class="col-md-6">
+        <div class="settings-card">
+          <h4>Nhập công thức tổn hao cho từng thiết bị</h4>
+          <form onsubmit="return false;">
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width:100px;">Thiết bị</th>
+                    <th class="text-center" style="width: 200px;">Công thức tổn hao</th>
+                    <th  style="width:80px;">Lưu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="text-center" style="width:100px;">1</td>
+                    <td>3 × (I<sub>rò</sub>)² × <input type="number" class="form-control d-inline-block mx-1" id="rsu1" style="width:120px;display:inline-block;" placeholder="R sứ" value="100"> × <select id="interval1" class="form-select d-inline-block mx-1" style="width:110px;display:inline-block;"><option value="2">2 phút</option><option value="10">10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></td>
+                    <td><button type="button" class="btn btn-success" id="save_loss1">Lưu</button> <span id="status_loss1" style="margin-left:8px;"></span></td>
+                  </tr>
+                  <tr>
+                    <td class="text-center" style="width:100px;">2</td>
+                    <td>3 × (I<sub>rò</sub>)² × <input type="number" class="form-control d-inline-block mx-1" id="rsu2" style="width:120px;display:inline-block;" placeholder="R sứ" value="100"> × <select id="interval2" class="form-select d-inline-block mx-1" style="width:110px;display:inline-block;"><option value="2">2 phút</option><option value="10">10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></td>
+                    <td><button type="button" class="btn btn-success" id="save_loss2">Lưu</button> <span id="status_loss2" style="margin-left:8px;"></span></td>
+                  </tr>
+                  <tr>
+                    <td class="text-center" style="width:100px;">3</td>
+                    <td>3 × (I<sub>rò</sub>)² × <input type="number" class="form-control d-inline-block mx-1" id="rsu3" style="width:120px;display:inline-block;" placeholder="R sứ" value="100"> × <select id="interval3" class="form-select d-inline-block mx-1" style="width:110px;display:inline-block;"><option value="2">2 phút</option><option value="10">10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></td>
+                    <td><button type="button" class="btn btn-success" id="save_loss3">Lưu</button> <span id="status_loss3" style="margin-left:8px;"></span></td>
+                  </tr>
+                  <tr>
+                    <td class="text-center" style="width:100px;">4</td>
+                    <td>3 × (I<sub>rò</sub>)² × <input type="number" class="form-control d-inline-block mx-1" id="rsu4" style="width:120px;display:inline-block;" placeholder="R sứ" value="100"> × <select id="interval4" class="form-select d-inline-block mx-1" style="width:110px;display:inline-block;"><option value="2">2 phút</option><option value="10">10 phút</option><option value="30">30 phút</option><option value="60">1 giờ</option></select></td>
+                    <td><button type="button" class="btn btn-success" id="save_loss4">Lưu</button> <span id="status_loss4" style="margin-left:8px;"></span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </form>
+          <div class="alert alert-info mt-3" style="font-size:0.98em;">
+            <b>Công thức:</b> Tổn hao = 3 × (I<sub>rò</sub>)² × R<sub>sứ</sub> × t<br>
+            <b>Ghi chú:</b> I<sub>rò</sub> là giá trị dòng rò nhận từ máy đo.<br>
+            t là chu kỳ cập nhật (phút) đổi sang giờ.<br>
+            R<sub>sứ</sub> nhập bên trên.
+          </div>
+        </div>
+      </div>
+
+      <!-- Thêm bảng công thức calibrate -->
+      <div class="col-md-6">
+        <div class="settings-card">
+          <h4>Công thức calibrate</h4>
+          <form onsubmit="return false;">
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 20%;">Thiết bị</th>
+                    <th class="text-center" style="width:50%;">Công thức calibrate</th>
+                    <th  style="width:20%;">Mật khẩu</th>
+                    <th style="width:80px;" >Lưu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="text-center" style="width:100px;">1</td>
+                    <td>[ Giá trị đo - <input type="number" class="form-control d-inline-block" value="0" step="0.01" style="width:80px;display:inline;"> ] / <input type="number" class="form-control d-inline-block" value="1" step="0.01" style="width:80px;display:inline;"></td>
+                    <td><input type="password" class="form-control" id="pw_calib1" style="width:110px;display:inline-block;"></td>
+                    <td><button type="button" class="btn btn-success" id="save_calib1">Lưu</button> <span id="status_calib1" style="margin-left:8px;"></span></td>
+                  </tr>
+                  <tr>
+                    <td class="text-center" style="width:100px;">2</td>
+                    <td>[ Giá trị đo - <input type="number" class="form-control d-inline-block" value="0" step="0.01" style="width:80px;display:inline;"> ] / <input type="number" class="form-control d-inline-block" value="1" step="0.01" style="width:80px;display:inline;"></td>
+                    <td><input type="password" class="form-control" id="pw_calib2" style="width:110px;display:inline-block;"></td>
+                    <td><button type="button" class="btn btn-success" id="save_calib2">Lưu</button> <span id="status_calib2" style="margin-left:8px;"></span></td>
+                  </tr>
+                  <tr>
+                    <td class="text-center" style="width:100px;">3</td>
+                    <td>[ Giá trị đo - <input type="number" class="form-control d-inline-block" value="0" step="0.01" style="width:80px;display:inline;"> ] / <input type="number" class="form-control d-inline-block" value="1" step="0.01" style="width:80px;display:inline;"></td>
+                    <td><input type="password" class="form-control" id="pw_calib3" style="width:110px;display:inline-block;"></td>
+                    <td><button type="button" class="btn btn-success" id="save_calib3">Lưu</button> <span id="status_calib3" style="margin-left:8px;"></span></td>
+                  </tr>
+                  <tr>
+                    <td class="text-center" style="width:100px;">4</td>
+                    <td>[ Giá trị đo - <input type="number" class="form-control d-inline-block" value="0" step="0.01" style="width:80px;display:inline;"> ] / <input type="number" class="form-control d-inline-block" value="1" step="0.01" style="width:80px;display:inline;"></td>
+                    <td><input type="password" class="form-control" id="pw_calib4" style="width:110px;display:inline-block;"></td>
+                    <td><button type="button" class="btn btn-success" id="save_calib4">Lưu</button> <span id="status_calib4" style="margin-left:8px;"></span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </form>
+          <div class="alert alert-info mt-3" style="font-size:0.98em;">
+            <b>Công thức:</b> Giá trị calibrate = (Giá trị đo - Offset) / Hệ số<br>
+            <b>Ghi chú:</b> Giá trị đo là giá trị cố định từ thiết bị.<br>
+            Offset và Hệ số có thể thay đổi để calibrate.
+          </div>
+        </div>
+      </div>
+
+      <!-- Gộp Cảnh báo Email + Cài đặt thông báo -->
+      <div class="col-md-7" style="margin: 15px 15px; width: 100%;">
+        <div class="settings-card">
+          <h4>Cảnh báo Email</h4>
+          <form>
+            <div class="mb-3">
+              <label class="form-label">Nhập tối đa 3 email nhận cảnh báo (cách nhau bởi dấu phẩy hoặc mỗi ô 1 email):</label>
+              <div class="row g-2 mb-2">
+                <div class="col-12 col-md-4"><input type="email" class="form-control" id="email1" placeholder="Email 1"></div>
+                <div class="col-12 col-md-4"><input type="email" class="form-control" id="email2" placeholder="Email 2"></div>
+                <div class="col-12 col-md-4"><input type="email" class="form-control" id="email3" placeholder="Email 3"></div>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label  class="form-label" >Ngưỡng cảnh báo dòng rò (mA)</label>
+              <input type="number" class="form-control" id="leakageThreshold" value="30" style="width: 10%; ">
+            </div>
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notifyEmail" checked>
+                <label class="form-check-label" for="notifyEmail">Gửi thông báo qua email</label>
+              </div>
+            </div>
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="notifySMS" checked>
+                <label class="form-check-label" for="notifySMS">Gửi thông báo qua SMS</label>
+              </div>
+            </div>
+            <button type="button" id="sendAlertBtn" class="btn btn-danger">Gửi cảnh báo email (test)</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card cập nhật Firmware -->
+    <div class="settings-card mt-4">
+      <h4>Cập nhật Firmware</h4>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th>Thiết bị</th>
+              <th>Phiên bản hiện tại</th>
+              <th>Chọn file</th>
+              <th>Mật khẩu</th>
+              <th>Tiến trình</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Thiết bị 1</td>
+              <td id="fwVer1">v1.0.0</td>
+              <td><input type="file" class="form-control" id="fwFile1" accept=".bin,.hex"></td>
+              <td><input type="password" class="form-control" id="fwPass1" placeholder="Mật khẩu"></td>
+              <td><button class="btn btn-primary" onclick="updateFirmware(1)">Cập nhật</button></td>
+              <td style="min-width:120px"><div class="progress"><div id="fwProg1" class="progress-bar" style="width:0%"></div></div></td>
+              <td id="fwStatus1">Chờ cập nhật</td>
+            </tr>
+            <tr>
+              <td>Thiết bị 2</td>
+              <td id="fwVer2">v1.0.0</td>
+              <td><input type="file" class="form-control" id="fwFile2" accept=".bin,.hex"></td>
+              <td><input type="password" class="form-control" id="fwPass2" placeholder="Mật khẩu"></td>
+              <td><button class="btn btn-primary" onclick="updateFirmware(2)">Cập nhật</button></td>
+              <td><div class="progress"><div id="fwProg2" class="progress-bar" style="width:0%"></div></div></td>
+              <td id="fwStatus2">Chờ cập nhật</td>
+            </tr>
+            <tr>
+              <td>Thiết bị 3</td>
+              <td id="fwVer3">v1.0.0</td>
+              <td><input type="file" class="form-control" id="fwFile3" accept=".bin,.hex"></td>
+              <td><input type="password" class="form-control" id="fwPass3" placeholder="Mật khẩu"></td>
+              <td><button class="btn btn-primary" onclick="updateFirmware(3)">Cập nhật</button></td>
+              <td><div class="progress"><div id="fwProg3" class="progress-bar" style="width:0%"></div></div></td>
+              <td id="fwStatus3">Chờ cập nhật</td>
+            </tr>
+            <tr>
+              <td>Thiết bị 4</td>
+              <td id="fwVer4">v1.0.0</td>
+              <td><input type="file" class="form-control" id="fwFile4" accept=".bin,.hex"></td>
+              <td><input type="password" class="form-control" id="fwPass4" placeholder="Mật khẩu"></td>
+              <td><button class="btn btn-primary" onclick="updateFirmware(4)">Cập nhật</button></td>
+              <td><div class="progress"><div id="fwProg4" class="progress-bar" style="width:0%"></div></div></td>
+              <td id="fwStatus4">Chờ cập nhật</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+  <script>
+    // Đổi màu sidebar
+    const colorPicker = document.querySelector('.sidebar-color-picker input[type="color"]');
+    const sidebar = document.querySelector('.sidebar');
+    const colorLabel = document.querySelector('.color-label');
+    const paletteBtn = document.querySelector('.palette-btn');
+
+    // Load màu đã lưu
+    const savedColor = localStorage.getItem('sidebarColor');
+    if (savedColor) {
+      sidebar.style.setProperty('--sidebar-bg', savedColor);
+      colorPicker.value = savedColor;
+    }
+
+    // Xử lý hover palette button
+    paletteBtn.addEventListener('mouseenter', () => {
+      colorLabel.style.opacity = '1';
+      colorLabel.style.marginLeft = '0.5rem';
+    });
+    paletteBtn.addEventListener('mouseleave', () => {
+      colorLabel.style.opacity = '0';
+      colorLabel.style.marginLeft = '0';
+    });
+
+    // Xử lý đổi màu
+    colorPicker.addEventListener('input', (e) => {
+      const color = e.target.value;
+      sidebar.style.setProperty('--sidebar-bg', color);
+      localStorage.setItem('sidebarColor', color);
+    });
+
+    (function(){
+      emailjs.init('cVdmc3StjdPklhcYH'); // Thay bằng public key của bạn
+    })();
+    document.getElementById('sendAlertBtn').onclick = function() {
+      // Lấy danh sách email
+      const emails = [
+        document.getElementById('email1').value.trim(),
+        document.getElementById('email2').value.trim(),
+        document.getElementById('email3').value.trim()
+      ].filter(e => e).join(',');
+      if (!emails) {
+        alert('Vui lòng nhập ít nhất 1 email nhận cảnh báo!');
+        return;
+      }
+      // Lưu email vào localStorage
+      localStorage.setItem('alert_emails', emails);
+      // Kiểm tra công tắc gửi email
+      const notifyEmail = document.getElementById('notifyEmail').checked;
+      if (notifyEmail) {
+        sendAlertEmail(emails);
+      } else {
+        alert('Bạn đã tắt chức năng gửi email cảnh báo!');
+      }
+    };
+
+    // Hàm gửi email cảnh báo
+    function sendAlertEmail(emails) {
+      emailjs.send('service_fr8xzuj', 'template_mqd4h1m', {
+        to_email: emails,
+        subject: 'Cảnh báo dòng rò',
+        message: 'Thiết bị X có dòng rò vượt ngưỡng!'
+      })
+      .then(function(response) {
+        alert('Đã gửi email cảnh báo thành công!');
+      }, function(error) {
+        alert('Gửi email thất bại: ' + JSON.stringify(error));
+      });
+    }
+
+    // Hàm kiểm tra dòng rò và gửi cảnh báo
+    function checkLeakage(current) {
+      const threshold = parseFloat(document.getElementById('leakageThreshold').value) || 30;
+      if (current > threshold) {
+        const savedEmails = localStorage.getItem('alert_emails');
+        const notifyEmail = document.getElementById('notifyEmail').checked;
+        if (savedEmails && notifyEmail) {
+          sendAlertEmail(savedEmails);
+        }
+      }
+    }
+
+    // Load email đã lưu khi mở trang
+    window.onload = function() {
+      const savedEmails = localStorage.getItem('alert_emails');
+      if (savedEmails) {
+        const emails = savedEmails.split(',');
+        document.getElementById('email1').value = emails[0] || '';
+        document.getElementById('email2').value = emails[1] || '';
+        document.getElementById('email3').value = emails[2] || '';
+      }
+      // Gán sự kiện cho nút Lưu tổn hao và calibrate
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('save_loss' + i).onclick = function() {
+          const status = document.getElementById('status_loss' + i);
+          status.textContent = 'done!';
+          status.style.color = 'green';
+          setTimeout(() => { status.textContent = ''; }, 2000);
+        };
+        document.getElementById('save_calib' + i).onclick = function() {
+          const pw = document.getElementById('pw_calib' + i).value;
+          const status = document.getElementById('status_calib' + i);
+          if (pw === 'quan2004') {
+            status.textContent = 'done!';
+            status.style.color = 'green';
+            setTimeout(() => { status.textContent = ''; }, 2000);
+          } else {
+            status.textContent = 'wrong!';
+            status.style.color = 'red';
+            setTimeout(() => { status.textContent = ''; }, 2000);
+          }
+        };
+      }
+    };
+
+    function updateFirmware(id) {
+      const fileInput = document.getElementById('fwFile' + id);
+      const passInput = document.getElementById('fwPass' + id);
+      const status = document.getElementById('fwStatus' + id);
+      const progress = document.getElementById('fwProg' + id);
+      if (!fileInput.files.length) {
+        status.textContent = 'Chưa chọn file!';
+        status.style.color = 'red';
+        return;
+      }
+      if (!passInput.value || passInput.value !== 'quan2004') {
+        status.textContent = 'Sai mật khẩu!';
+        status.style.color = 'red';
+        return;
+      }
+      status.textContent = 'Đang cập nhật...';
+      status.style.color = '#1976ff';
+      progress.style.width = '0%';
+      let percent = 0;
+      const interval = setInterval(() => {
+        percent += 10;
+        progress.style.width = percent + '%';
+        if (percent >= 100) {
+          clearInterval(interval);
+          status.textContent = 'Thành công!';
+          status.style.color = 'green';
+          progress.style.width = '100%';
+          document.getElementById('fwVer' + id).textContent = 'v1.0.' + (Math.floor(Math.random()*9)+1);
+        }
+      }, 200);
+    }
+
+    // I_rò mẫu cho 4 thiết bị (có thể thay bằng giá trị thực tế lấy từ thiết bị)
+    const I_ro = [0.05, 0.05, 0.05, 0.05];
+    function calcLoss(idx) {
+      const R_su = parseFloat(document.getElementById('rsu'+idx).value) || 0;
+      const interval = parseFloat(document.getElementById('interval'+idx).value) || 0; // phút
+      const t = interval / 60; // giờ
+      const loss = 3 * Math.pow(I_ro[idx-1], 2) * R_su * t;
+      document.getElementById('loss'+idx).value = loss.toFixed(4);
+    }
+    for (let i = 1; i <= 4; i++) {
+      document.getElementById('rsu'+i).addEventListener('input', () => calcLoss(i));
+      document.getElementById('interval'+i).addEventListener('change', () => calcLoss(i));
+      calcLoss(i);
+    }
+
+    // Hàm tính giá trị calibrate
+    function calcCalibrate(idx) {
+      const value = parseFloat(document.getElementById('value'+idx).value) || 0;
+      const offset = parseFloat(document.getElementById('offset'+idx).value) || 0;
+      const factor = parseFloat(document.getElementById('factor'+idx).value) || 1;
+      const calibrated = (value - offset) / factor;
+      console.log(`Thiết bị ${idx} - Giá trị calibrate: ${calibrated}`);
+      // Có thể thêm hiển thị kết quả calibrate ở đây nếu cần
+    }
+
+    // Thêm event listener cho các input calibrate
+    for (let i = 1; i <= 4; i++) {
+      document.getElementById('offset'+i).addEventListener('input', () => calcCalibrate(i));
+      document.getElementById('factor'+i).addEventListener('input', () => calcCalibrate(i));
+      calcCalibrate(i);
+    }
+  </script>
+</body>
+</html> 
