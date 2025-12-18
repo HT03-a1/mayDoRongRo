@@ -1,6 +1,7 @@
-// Monitoring script cho 100 thiết bị
+// Monitoring script cho 100 thiết bị (dùng SQLite)
 import fs from 'fs';
 import path from 'path';
+import db, { countDevices, countTotalRecords } from './db.js';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 
@@ -14,28 +15,16 @@ function getSystemStats() {
     uptime: process.uptime()
   };
 
-  // Đếm số thiết bị
-  if (fs.existsSync(DATA_DIR)) {
-    const deviceDirs = fs.readdirSync(DATA_DIR).filter(dir => {
-      const fullPath = path.join(DATA_DIR, dir);
-      return fs.statSync(fullPath).isDirectory();
-    });
-    
-    stats.devices = deviceDirs.length;
-    
-    // Đếm tổng số records
-    deviceDirs.forEach(deviceId => {
-      const historyFile = path.join(DATA_DIR, deviceId, 'history.jsonl');
-      if (fs.existsSync(historyFile)) {
-        const content = fs.readFileSync(historyFile, 'utf-8');
-        const lines = content.split('\n').filter(line => line.trim());
-        stats.totalRecords += lines.length;
-      }
-    });
-    
-    // Tính disk usage
-    stats.diskUsage = getDirectorySize(DATA_DIR);
+  // Đếm số thiết bị và tổng số bản ghi từ SQLite
+  try {
+    stats.devices = countDevices();
+    stats.totalRecords = countTotalRecords();
+  } catch (e) {
+    console.error('Lỗi đọc thống kê từ SQLite:', e);
   }
+
+  // Tính dung lượng thư mục data (db + các file khác)
+  stats.diskUsage = getDirectorySize(DATA_DIR);
 
   return stats;
 }

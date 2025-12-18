@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { nanoid } from 'nanoid';
+import * as db from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -111,15 +112,14 @@ app.post('/api/devices/measurements', auth, (req, res) => {
       power_kWh 
     };
 
-    const dir = ensureDeviceDir(device.id);
-    const historyFile = path.join(dir, 'history.jsonl');
-    fs.appendFileSync(historyFile, JSON.stringify(record) + '\n');
-
-    fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify(record, null, 2));
+    // Lưu vào SQLite (bảng tinHieu_<deviceId>)
+    db.insertMeasurement(record);
 
     console.log(`✅ Dữ liệu từ thiết bị ${device.name} (${serial}): ${leakage_mA}mA, ${temperature_C}°C, ${humidity_pct}%`);
 
-    return res.json({ ok: true, record, device: { id: device.id, name: device.name } });
+    // Nếu có cờ reset đang chờ, trả về ngay trong response để thiết bị reset tức thì
+    const resetFlag = consumeResetFlag(device.id);
+    return res.json({ ok: true, record, device: { id: device.id, name: device.name }, reset: !!resetFlag.reset });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Server error' });
@@ -130,10 +130,9 @@ app.post('/api/devices/measurements', auth, (req, res) => {
 app.get('/api/devices/:id/latest', (req, res) => {
   try {
     const deviceId = req.params.id;
-    const file = path.join(ensureDeviceDir(deviceId), 'latest.json');
-    if (!fs.existsSync(file)) return res.status(404).json({ error: 'No data' });
-    const data = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    return res.json(data);
+    const latest = db.getLatestMeasurement(deviceId);
+    if (!latest) return res.status(404).json({ error: 'No data' });
+    return res.json(latest);
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Server error' });
@@ -148,25 +147,8 @@ app.get('/api/devices/:id/history', (req, res) => {
     const fromDate = req.query.from ? new Date(req.query.from) : null;
     const toDate = req.query.to ? new Date(req.query.to) : null;
     
-    const file = path.join(ensureDeviceDir(deviceId), 'history.jsonl');
-    if (!fs.existsSync(file)) return res.json({ records: [] });
-    
-    const lines = fs.readFileSync(file, 'utf-8').trim().split(/\r?\n/).filter(Boolean);
-    let records = lines.map(l => JSON.parse(l));
-    
-    // Filter theo thời gian nếu có
-    if (fromDate || toDate) {
-      records = records.filter(record => {
-        const recordDate = new Date(record.timestamp);
-        if (fromDate && recordDate < fromDate) return false;
-        if (toDate && recordDate > toDate) return false;
-        return true;
-      });
-    }
-    
-    // Giới hạn số lượng
-    const slice = records.slice(-limit);
-    return res.json({ records: slice });
+    const records = db.getMeasurements(deviceId, { fromDate, toDate, limit });
+    return res.json({ records });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Server error' });
@@ -293,6 +275,39 @@ app.get('/api/devices/:id/serial', (req, res) => {
   }
 });
 
+// POST /api/devices/:id/reset - Yêu cầu thiết bị reset
+// Cách hoạt động: server ghi cờ reset vào data/<id>/reset.flag.json.
+// ESP32 định kỳ gọi GET /api/devices/:serial/reset-flag để kiểm tra, nếu có thì tự reset và server xóa cờ.
+app.post('/api/devices/:id/reset', (req, res) => {
+  try {
+    const deviceId = parseInt(req.params.id);
+    const device = findDeviceById(deviceId);
+    if (!device) return res.status(404).json({ error: 'Device not found' });
+
+    const payload = setResetFlag(deviceId);
+    console.log(`🔁 Yêu cầu reset thiết bị ${device.name} (ID ${deviceId})`);
+    return res.json({ ok: true, device: { id: deviceId, name: device.name }, reset: payload });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/devices/:serial/reset-flag - ESP32 kiểm tra cờ reset (one-shot)
+app.get('/api/devices/:serial/reset-flag', (req, res) => {
+  try {
+    const serial = req.params.serial;
+    const device = findDeviceBySerial(serial);
+    if (!device) return res.status(404).json({ error: 'Device not found' });
+
+    const flag = consumeResetFlag(device.id);
+    return res.json(flag);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Tạo serial từ device ID (giống ESP32)
 function generateSerialFromId(deviceId) {
   const idHex = deviceId.toString(16).toUpperCase();
@@ -318,38 +333,61 @@ function generateSerial() {
   return serial;
 }
 
-// Kiểm tra serial có tồn tại không
-function findDeviceBySerial(serial) {
+// Lấy thiết bị theo ID (từ SQLite)
+function findDeviceById(deviceId) {
   try {
-    const devicesFile = path.join(__dirname, 'devices.json');
-    if (fs.existsSync(devicesFile)) {
-      const data = JSON.parse(fs.readFileSync(devicesFile, 'utf-8'));
-      return data.devices.find(device => device.serial === serial && device.enabled);
-    }
+    return db.findDeviceById(deviceId);
   } catch (e) {
-    console.error('Lỗi đọc devices.json:', e);
+    console.error('Lỗi đọc thiết bị từ SQLite:', e);
   }
   return null;
 }
 
-// Đọc danh sách thiết bị từ file cấu hình
+// Đặt cờ reset cho thiết bị (để ESP32 đọc và tự reset)
+function setResetFlag(deviceId) {
+  const dir = ensureDeviceDir(deviceId);
+  const flagFile = path.join(dir, 'reset.flag.json');
+  const payload = { reset: true, requested_at: new Date().toISOString() };
+  fs.writeFileSync(flagFile, JSON.stringify(payload, null, 2));
+  return payload;
+}
+
+// Lấy và tiêu thụ (xóa) cờ reset nếu có
+function consumeResetFlag(deviceId) {
+  const dir = ensureDeviceDir(deviceId);
+  const flagFile = path.join(dir, 'reset.flag.json');
+  if (fs.existsSync(flagFile)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(flagFile, 'utf-8'));
+      // one-shot: xóa sau khi đọc để tránh reset lặp lại
+      fs.rmSync(flagFile, { force: true });
+      return { reset: true, requested_at: data.requested_at };
+    } catch {
+      fs.rmSync(flagFile, { force: true });
+      return { reset: true };
+    }
+  }
+  return { reset: false };
+}
+
+// Kiểm tra serial có tồn tại không (SQLite)
+function findDeviceBySerial(serial) {
+  try {
+    return db.findDeviceBySerial(serial);
+  } catch (e) {
+    console.error('Lỗi đọc thiết bị từ SQLite:', e);
+  }
+  return null;
+}
+
+// Đọc danh sách thiết bị từ SQLite
 function getDevicesList() {
   try {
-    const devicesFile = path.join(__dirname, 'devices.json');
-    if (fs.existsSync(devicesFile)) {
-      const data = JSON.parse(fs.readFileSync(devicesFile, 'utf-8'));
-      return data.devices.filter(device => device.enabled);
-    }
+    return db.getDevices();
   } catch (e) {
-    console.error('Lỗi đọc devices.json:', e);
+    console.error('Lỗi đọc thiết bị từ SQLite:', e);
   }
-  // Fallback nếu không đọc được file
-  return [
-    { id: 1, name: "Thiết bị 1", code: "DEV001", serial: "LR-7K9M-2X4P-8Q1R", location: "Tầng 1, Khu A" },
-    { id: 2, name: "Thiết bị 2", code: "DEV002", serial: "LR-3B7N-9Y2Q-5W8T", location: "Tầng 2, Khu B" },
-    { id: 3, name: "Thiết bị 3", code: "DEV003", serial: "LR-6F4H-1Z9C-3V7X", location: "Tầng 3, Khu C" },
-    { id: 4, name: "Thiết bị 4", code: "DEV004", serial: "LR-8D2J-4A6L-9S5M", location: "Tầng 4, Khu D" }
-  ];
+  return [];
 }
 
 // GET /api/devices/status - Lấy trạng thái tất cả thiết bị
@@ -457,41 +495,27 @@ app.post('/api/devices', (req, res) => {
       return res.status(400).json({ error: 'Name, code, serial, and location are required' });
     }
     
-    // Đọc danh sách hiện tại
-    const devicesFile = path.join(__dirname, 'devices.json');
-    let data = { devices: [] };
-    if (fs.existsSync(devicesFile)) {
-      data = JSON.parse(fs.readFileSync(devicesFile, 'utf-8'));
-    }
-    
-    // Kiểm tra serial đã tồn tại chưa
-    if (data.devices.some(d => d.serial === serial)) {
+    // Kiểm tra serial đã tồn tại chưa trong SQLite
+    const existing = findDeviceBySerial(serial);
+    if (existing) {
       return res.status(400).json({ error: 'Serial number already exists' });
     }
     
-    // Tìm ID lớn nhất
-    const maxId = Math.max(...data.devices.map(d => d.id), 0);
-    
-    const newDevice = {
-      id: maxId + 1,
-      name: name || `Thiết bị ${maxId + 1}`,
-      code: code || `DEV${String(maxId + 1).padStart(3, '0')}`,
-      serial: serial, // Sử dụng serial từ web
-      location: location || 'Chưa xác định',
-      description: description || '',
-      enabled: true,
-      created_at: new Date().toISOString()
-    };
-    
-    data.devices.push(newDevice);
-    fs.writeFileSync(devicesFile, JSON.stringify(data, null, 2));
-    
-    // Xóa dữ liệu cũ nếu có (để tránh hiển thị dữ liệu cũ)
-    const deviceDataDir = path.join(DATA_DIR, newDevice.id.toString());
-    if (fs.existsSync(deviceDataDir)) {
-      fs.rmSync(deviceDataDir, { recursive: true, force: true });
-      console.log(`🗑️ Xóa dữ liệu cũ cho thiết bị ${newDevice.id}`);
-    }
+    // Nếu thiếu code/name/location thì tự sinh giống logic cũ
+    const devices = getDevicesList();
+    const maxId = devices.length ? Math.max(...devices.map(d => d.id)) : 0;
+    const finalName = name || `Thiết bị ${maxId + 1}`;
+    const finalCode = code || `DEV${String(maxId + 1).padStart(3, '0')}`;
+    const finalLocation = location || 'Chưa xác định';
+    const finalDescription = description || '';
+
+    const newDevice = db.addDevice({
+      name: finalName,
+      code: finalCode,
+      serial,
+      location: finalLocation,
+      description: finalDescription
+    });
     
     console.log(`✅ Thêm thiết bị mới: ${newDevice.name} (${newDevice.serial})`);
     
@@ -506,20 +530,9 @@ app.post('/api/devices', (req, res) => {
 app.delete('/api/devices/:id', (req, res) => {
   try {
     const deviceId = parseInt(req.params.id);
-    const devicesFile = path.join(__dirname, 'devices.json');
     
-    if (fs.existsSync(devicesFile)) {
-      const data = JSON.parse(fs.readFileSync(devicesFile, 'utf-8'));
-      data.devices = data.devices.filter(d => d.id !== deviceId);
-      fs.writeFileSync(devicesFile, JSON.stringify(data, null, 2));
-    }
-    
-    // Xóa dữ liệu của thiết bị
-    const deviceDataDir = path.join(DATA_DIR, deviceId.toString());
-    if (fs.existsSync(deviceDataDir)) {
-      fs.rmSync(deviceDataDir, { recursive: true, force: true });
-      console.log(`🗑️ Xóa dữ liệu thiết bị ${deviceId}`);
-    }
+    // Disable thiết bị & xóa bảng tín hiệu trong SQLite
+    db.deleteDevice(deviceId);
     
     return res.json({ ok: true });
   } catch (err) {
@@ -532,15 +545,11 @@ app.delete('/api/devices/:id', (req, res) => {
 app.delete('/api/devices/:id/data', (req, res) => {
   try {
     const deviceId = parseInt(req.params.id);
-    const deviceDataDir = path.join(DATA_DIR, deviceId.toString());
     
-    if (fs.existsSync(deviceDataDir)) {
-      fs.rmSync(deviceDataDir, { recursive: true, force: true });
-      console.log(`🗑️ Xóa dữ liệu thiết bị ${deviceId}`);
-      return res.json({ ok: true, message: `Đã xóa dữ liệu thiết bị ${deviceId}` });
-    } else {
-      return res.json({ ok: true, message: `Thiết bị ${deviceId} chưa có dữ liệu` });
-    }
+    // Xóa toàn bộ dữ liệu trong bảng tinHieu_<id> nhưng giữ lại thiết bị
+    db.clearDeviceData(deviceId);
+    console.log(`🗑️ Xóa dữ liệu thiết bị ${deviceId} trong SQLite`);
+    return res.json({ ok: true, message: `Đã xóa dữ liệu thiết bị ${deviceId}` });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Server error' });

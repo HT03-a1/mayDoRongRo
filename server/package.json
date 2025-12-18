@@ -11,6 +11,7 @@
     "monitor": "pm2 monit"
   },
   "dependencies": {
+    "better-sql": "^1.0.5",
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "morgan": "^1.10.0",
@@ -18,7 +19,6 @@
   },
   "description": "Chạy server:",
   "main": "server.js",
-  "devDependencies": {},
   "keywords": [],
   "author": "",
   "license": "ISC"

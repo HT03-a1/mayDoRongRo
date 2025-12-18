@@ -6,7 +6,7 @@ const char* ssid = "MSI-Gaming";
 const char* password = "12345678";
 
 // Cấu hình server
-const char* serverURL = "http://192.168.1.7:3001"; // Thay IP server của bạn
+const char* serverURL = "http://192.168.1.21:3001"; // Thay IP server của bạn
 const char* deviceSecret = "changeme"; // Thay secret nếu đã đổi
 
 // Serial cố định của thiết bị (được set khi sản xuất)
@@ -17,6 +17,8 @@ unsigned long sendInterval = 120000; // Gửi mỗi 10 giây (sẽ được cậ
 unsigned long lastSendTime = 0;
 unsigned long lastIntervalCheck = 0;
 const unsigned long intervalCheckPeriod = 30000; // Kiểm tra chu kỳ mỗi 30 giây
+unsigned long lastResetCheck = 0;
+const unsigned long resetCheckPeriod = 20000; // Kiểm tra cờ reset mỗi 20 giây
 
 void setup() {
   Serial.begin(115200);
@@ -48,6 +50,11 @@ void loop() {
     if (millis() - lastIntervalCheck >= intervalCheckPeriod) {
       checkUpdateInterval();
       lastIntervalCheck = millis();
+    }
+    // Kiểm tra cờ reset từ server
+    if (millis() - lastResetCheck >= resetCheckPeriod) {
+      checkResetFlag();
+      lastResetCheck = millis();
     }
     
     // Gửi dữ liệu sensor
@@ -99,6 +106,20 @@ void sendSensorData() {
     Serial.println(httpResponseCode);
     Serial.print("Response: ");
     Serial.println(response);
+
+    // Kiểm tra cờ reset trả về trực tiếp trong response
+    DynamicJsonDocument respDoc(1024);
+    DeserializationError err = deserializeJson(respDoc, response);
+    if (!err) {
+      bool needReset = respDoc["reset"] | false;
+      if (needReset) {
+        Serial.println("⚠️ Server yêu cầu RESET ngay. Restart sau 1s...");
+        http.end();
+        delay(1000);
+        ESP.restart();
+        return;
+      }
+    }
   } else {
     Serial.print("Lỗi HTTP: ");
     Serial.println(httpResponseCode);
@@ -181,4 +202,39 @@ void checkUpdateInterval() {
   
   http.end();
   Serial.println("=== KẾT THÚC KIỂM TRA ===");
+}
+
+// Kiểm tra cờ reset từ server. Nếu có, thực hiện ESP.restart()
+void checkResetFlag() {
+  HTTPClient http;
+  String url = String(serverURL) + "/api/devices/" + String(deviceSerial) + "/reset-flag";
+
+  Serial.println("=== KIỂM TRA RESET FLAG ===");
+  Serial.print("URL: "); Serial.println(url);
+
+  http.begin(url);
+  int httpResponseCode = http.GET();
+  if (httpResponseCode > 0) {
+    String response = http.getString();
+    Serial.print("Reset-flag HTTP "); Serial.println(httpResponseCode);
+    Serial.println(response);
+    
+    DynamicJsonDocument doc(512);
+    DeserializationError err = deserializeJson(doc, response);
+    if (!err) {
+      bool needReset = doc["reset"] | false;
+      if (needReset) {
+        Serial.println("⚠️ Nhận cờ reset từ server. Restart sau 1s...");
+        http.end();
+        delay(1000);
+        ESP.restart();
+      }
+    } else {
+      Serial.print("Parse JSON reset-flag lỗi: "); Serial.println(err.c_str());
+    }
+  } else {
+    Serial.print("Lỗi HTTP reset-flag: "); Serial.println(httpResponseCode);
+  }
+  http.end();
+  Serial.println("=== KẾT THÚC KIỂM TRA RESET ===");
 }

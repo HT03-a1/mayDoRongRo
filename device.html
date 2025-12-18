@@ -114,7 +114,7 @@
       </div>
     </div>
 
-    <div class="card device-info-card shadow rounded-4 border-0 mb-4 p-3" style="background:#fff;">
+            <div class="card device-info-card shadow rounded-4 border-0 mb-4 p-3" style="background:#fff;">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
           <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm" style="background:#1976ff; color:#fff; border-radius:12px; min-width:140px;"><svg width="16" height="16" class="me-1"><use xlink:href="#chip" /></svg> Mã thiết bị: <span id="deviceIdText" class="ms-1"></span></span>
@@ -136,10 +136,10 @@
                 </ul>
               </div>
             </span>
-            <span class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm ms-2" style="background:#00cfff; color:#000; border-radius:12px; min-width:140px; cursor:pointer; gap:6px;" onclick="alert('Thiết bị đang khởi động lại...')">
+            <button id="resetDeviceBtn" class="badge d-flex align-items-center px-3 py-2 fs-6 fw-semibold shadow-sm ms-2" style="background:#00cfff; color:#000; border-radius:12px; min-width:140px; cursor:pointer; gap:6px; border:none;">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#000" class="bi bi-bootstrap-reboot me-1" viewBox="0 0 16 16"><path d="M8.21 1.094a.5.5 0 0 1 .58.413l.5 3a.5.5 0 0 1-.413.58l-3 .5a.5.5 0 1 1-.167-.986l2.09-.348A6 6 0 1 0 14 8a.5.5 0 0 1 1 0A7 7 0 1 1 7.09 1.26l.348-2.09a.5.5 0 0 1 .772-.076z"/></svg>
               Restart
-            </span>
+            </button>
           </div>
         </div>
         <div class="d-flex align-items-center flex-shrink-0" style="min-width:220px;">
@@ -613,6 +613,27 @@
         }); 
       }); 
     });
+
+    // Reset thiết bị: gửi yêu cầu lên server, ESP32 sẽ đọc cờ và tự reset
+    const resetBtn = document.getElementById('resetDeviceBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async function(){
+        try {
+          resetBtn.disabled = true; resetBtn.style.opacity = '0.6';
+          const resp = await fetch(`${SERVER_BASE}/api/devices/${deviceId}/reset`, { method: 'POST' });
+          if (resp.ok) {
+            const data = await resp.json();
+            alert('Đã gửi yêu cầu reset. Thiết bị sẽ tự reset trong lần check tiếp theo.');
+          } else {
+            alert('Gửi yêu cầu reset thất bại: HTTP ' + resp.status);
+          }
+        } catch (e) {
+          alert('Lỗi gửi yêu cầu reset: ' + e.message);
+        } finally {
+          resetBtn.disabled = false; resetBtn.style.opacity = '1';
+        }
+      });
+    }
   </script>
 </body>
 </html>
